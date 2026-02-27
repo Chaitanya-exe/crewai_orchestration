@@ -1,38 +1,239 @@
-# Financial Document Analyzer - Debug Assignment
+# Financial Document Analyzer -- Debug & Enhancement Submission
 
-## Project Overview
-A comprehensive financial document analysis system that processes corporate reports, financial statements, and investment documents using AI-powered analysis agents.
+## Overview
 
-## Getting Started
+This project is a multi-agent financial document analysis system built
+using CrewAI.\
+It processes uploaded financial PDF documents and produces structured:
 
-### Install Required Libraries
-```sh
-pip install -r requirement.txt
+-   Investment analysis
+-   Risk assessment
+-   Data-backed financial insights
+
+This submission addresses:
+
+-   Deterministic bugs in the original codebase
+-   Inefficient and misleading prompt design
+-   Tool misuse and architectural inconsistencies
+-   Concurrency limitations
+-   Lack of persistent storage
+
+The system has been refactored into a stable, production-ready
+architecture with asynchronous processing and database integration.
+
+------------------------------------------------------------------------
+
+## 1. Bugs Found and Fixes
+
+### A. Deterministic Bugs
+
+#### 1. Incomplete Crew Configuration
+
+**Issue:**\
+The Crew was initialized with only one agent and one task, despite
+multiple agents and tasks being defined.
+
+**Fix:**\
+All relevant agents and tasks were properly registered in sequential
+order: - Verification Agent - Financial Analyst - Investment Advisor -
+Risk Assessment Specialist
+
+------------------------------------------------------------------------
+
+#### 2. Improper Tool Binding
+
+**Issue:**\
+Class-based tool methods were passed directly to CrewAI, leading to
+runtime errors due to improper method binding.
+
+**Fix:**\
+All tools were refactored into properly decorated standalone functions
+using CrewAI's `@tool` decorator to ensure correct registration and
+invocation.
+
+------------------------------------------------------------------------
+
+#### 3. File Lifecycle Race Condition
+
+**Issue:**\
+Uploaded files were deleted inside the FastAPI endpoint while background
+processing was still ongoing.
+
+**Fix:**\
+File cleanup logic was moved into the Celery worker task to ensure
+deletion occurs only after processing completes.
+
+------------------------------------------------------------------------
+
+#### 4. Unregistered Celery Tasks
+
+**Issue:**\
+Celery worker failed to recognize registered tasks due to missing
+imports.
+
+**Fix:**\
+Explicit task module import was added to the Celery configuration to
+ensure proper task registration at worker startup.
+
+------------------------------------------------------------------------
+
+#### 5. Hardcoded Validation Logic in Verification Tool
+
+**Issue:**\
+The verification tool relied on hardcoded thresholds rather than
+returning structured indicators for agent reasoning.
+
+**Fix:**\
+Refactored the verification tool to return structured metadata and
+allowed the agent to reason over structured output.
+
+------------------------------------------------------------------------
+
+#### 6. Deprecated Datetime Usage
+
+**Issue:**\
+The system used naive UTC timestamps.
+
+**Fix:**\
+Replaced with timezone-aware timestamps using:
+
+    datetime.now(timezone.utc)
+
+------------------------------------------------------------------------
+
+### B. Inefficient Prompt Design
+
+Original prompts encouraged fabricated information, speculation, and
+unstructured output.
+
+**Fixes Applied:**
+
+-   Rewritten agent roles and goals
+-   Removed hallucination-inducing instructions
+-   Enforced structured output format
+-   Required all conclusions to be data-backed
+-   Maintained professional, regulatory-aligned tone
+
+------------------------------------------------------------------------
+
+## 2. Final Architecture
+
+Client\
+↓\
+FastAPI\
+↓\
+Redis Queue\
+↓\
+Celery Worker\
+↓\
+CrewAI Multi-Agent Execution\
+↓\
+PostgreSQL Database
+
+------------------------------------------------------------------------
+
+## 3. Setup Instructions
+
+### Prerequisites
+
+-   Python 3.11+
+-   Docker (recommended)
+-   Gemini API Key
+
+### Installation
+
+1.  Clone repository\
+
+2.  Create virtual environment\
+
+3.  Install dependencies:
+
+    pip install -r requirements.txt
+    (please use requirements_.txt instead, the original requirements.txt was producing too many dependencies conflicts, to keep the crewAI version 0.130.0 as instructed this was created)
+
+### Start Services
+
+Start Redis:
+
+```bash
+    docker run -p 6379:6379 redis
 ```
 
-### Sample Document
-The system analyzes financial documents like Tesla's Q2 2025 financial update.
+Set environment variables:
+```bash
+    export GOOGLE_API_KEY=your_gemini_api_key
+    export DATABASE_URL=your database URL
+```
 
-**To add Tesla's financial document:**
-1. Download the Tesla Q2 2025 update from: https://www.tesla.com/sites/default/files/downloads/TSLA-Q2-2025-Update.pdf
-2. Save it as `data/sample.pdf` in the project directory
-3. Or upload any financial PDF through the API endpoint
+Start Celery Worker:
+```bash
+    celery -A celery_app.celery worker --loglevel=info
+```
 
-**Note:** Current `data/sample.pdf` is a placeholder - replace with actual Tesla financial document for proper testing.
+Start FastAPI Server:
+```bash
+    uvicorn main:app --reload
+```
 
-# You're All Not Set!
-🐛 **Debug Mode Activated!** The project has bugs waiting to be squashed - your mission is to fix them and bring it to life.
+------------------------------------------------------------------------
 
-## Debugging Instructions
+## 4. API Documentation
 
-1. **Identify the Bug**: Carefully read the code in each file and understand the expected behavior. There is a bug in each line of code. So be careful.
-2. **Fix the Bug**: Implement the necessary changes to fix the bug.
-3. **Test the Fix**: Run the project and verify that the bug is resolved.
-4. **Repeat**: Continue this process until all bugs are fixed.
+### POST /analyze
 
-## Expected Features
-- Upload financial documents (PDF format)
-- AI-powered financial analysis
-- Investment recommendations
-- Risk assessment
-- Market insights
+Uploads a financial document and starts background analysis.
+
+Response:
+
+{ "status": "processing", "task_id": "uuid" }
+
+------------------------------------------------------------------------
+
+### GET /status/{task_id}
+
+Checks task execution status.
+if task is processing -
+```json
+{
+    "status":"PROCESSING"
+}
+```
+
+if task is completed
+```json
+{
+    "status":"COMPLETED",
+    "result": "uuid of the analysis record in database"
+}
+```
+
+------------------------------------------------------------------------
+
+### GET /result/{analysis_id}
+
+Retrieves stored analysis result from PostgreSQL.
+
+------------------------------------------------------------------------
+
+## 5. Concurrency and Persistence Implemented
+
+### Queue Worker Model
+
+-   Celery-based asynchronous processing
+-   Redis-backed message queue
+-   Concurrent request support
+
+### Database Integration
+
+-   PostgreSQL persistence
+-   UTC-aware timestamps
+-   Structured retrieval endpoint
+
+------------------------------------------------------------------------
+
+## Conclusion
+
+The final system fixes deterministic issues, removes inefficient prompt
+design, introduces asynchronous processing, and integrates persistent
+database storage.\
+It is stable, modular, and production-oriented.

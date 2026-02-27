@@ -5,3 +5,10 @@ crewai-tools==0.47.1
 # API Layer
 fastapi==0.110.3
 uvicorn==0.29.0
+
+# Queue & Background Processing
+celery==5.3.6
+redis==5.0.4
+
+# Database
+sqlalchemy==2.0.29

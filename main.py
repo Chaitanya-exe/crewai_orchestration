@@ -55,36 +55,54 @@ async def analyze(
 
 @app.get("/status/{task_id}")
 def get_status(task_id: str):
-    task_result = AsyncResult(task_id, app=celery)
+    try:
+        task_result = AsyncResult(task_id, app=celery)
 
-    if task_result.state == "PENDING":
-        return {"status": "processing"}
-    elif task_result.state == "SUCCESS":
-        return {
-            "status": "completed",
-            "result": task_result.result
-        }
-    else:
-        return {
-            "status": task_result.state,
-            "error": str(task_result.info)
-        }
+        if task_result.state == "PENDING":
+            return {"status": "processing"}
+        elif task_result.state == "SUCCESS":
+            return {
+                "status": "completed",
+                "result": task_result.result
+            }
+        else:
+            return {
+                "status": task_result.state,
+                "error": str(task_result.info)
+            }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error checking the status: {str(e)}")
 
 
 @app.get("/result/{analysis_id}")
 def get_result(analysis_id: str):
-    db = SessionLocal()
-    record = db.query(AnalysisResult).filter_by(id=analysis_id).first()
-    db.close()
+    try:
+        db = SessionLocal()
+        record = db.query(AnalysisResult).filter_by(id=analysis_id).first()
+        db.close()
 
-    if not record:
-        return {"error": "Not found"}
+        if not record:
+            return {"error": "Not found"}
 
-    return {
-        "query": record.query,
-        "result": record.result,
-        "created_at": record.created_at
-    }
+        return {
+            "query": record.query,
+            "result": record.result,
+            "created_at": record.created_at
+        }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error fetching the results: {str(e)}")
+    finally:
+        # Clean up uploaded file
+        if os.path.exists(record.file_name):
+            try:
+                os.remove(record.file_name)
+            except:
+                pass 
+
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+# Core Framework
+crewai==0.130.0
+crewai-tools==0.47.1
+
+# API Layer
+fastapi==0.110.3
+uvicorn==0.29.0
